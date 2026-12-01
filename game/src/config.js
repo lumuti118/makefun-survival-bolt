@@ -17,6 +17,13 @@ var CFG = {
   SWING_RANGE: 78,
   SWING_ARC: 1.9,       // radians of the axe arc
   SWING_TIME: 0.34,
+  SPEAR_RANGE: 108,     // v2: spear reaches further than the axe
+  SPEAR_ARC: 2.2,
+  SPEAR_DMG: 3,         // v2: spear kills a wolf in one hit
+  TRAP_RADIUS: 64,      // v2: wolf trap trigger radius
+  BEACON_FLAME: 3,      // v2: beacon flame charges on the final night
+  QUEST_BERRIES: 5,     // v2: Mara's errand — berries she wants
+  QUEST_STONE: 2,       // v2: Mara's errand — stone she wants
   GATHER_TIME: 0.45,    // seconds per gather action (axe: 0.28)
   WOLF_STALK_SPEED: 96,
   WOLF_LUNGE_SPEED: 265,
@@ -67,6 +74,9 @@ var TOTAL_DAYS = CFG.TOTAL_DAYS;
 var PLAYER_SPEED = CFG.PLAYER_SPEED, PLAYER_RADIUS = CFG.PLAYER_RADIUS;
 var GATHER_RANGE = CFG.GATHER_RANGE, INTERACT_RANGE = CFG.INTERACT_RANGE;
 var SWING_RANGE = CFG.SWING_RANGE, SWING_ARC = CFG.SWING_ARC, SWING_TIME = CFG.SWING_TIME;
+var SPEAR_RANGE = CFG.SPEAR_RANGE, SPEAR_ARC = CFG.SPEAR_ARC, SPEAR_DMG = CFG.SPEAR_DMG;
+var TRAP_RADIUS = CFG.TRAP_RADIUS, BEACON_FLAME = CFG.BEACON_FLAME;
+var QUEST_BERRIES = CFG.QUEST_BERRIES, QUEST_STONE = CFG.QUEST_STONE;
 var GATHER_TIME = CFG.GATHER_TIME;
 var FIRE_RADIUS = CFG.FIRE_RADIUS, TORCH_RADIUS = CFG.TORCH_RADIUS, SHELTER_RADIUS = CFG.SHELTER_RADIUS;
 var WOLF_STALK_SPEED = CFG.WOLF_STALK_SPEED, WOLF_LUNGE_SPEED = CFG.WOLF_LUNGE_SPEED;

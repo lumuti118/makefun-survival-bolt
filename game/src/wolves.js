@@ -1,3 +1,12 @@
+function beaconTarget(game) {
+    // v2: the lit beacon, if any — the pack's target on the final night.
+    for (var i = 0; i < game.world.structures.length; i++) {
+        var s = game.world.structures[i];
+        if (s.type === 'beacon' && s.lit) return s;
+    }
+    return null;
+}
+
 function spawnWolvesForNight(game) {
     var count = Math.min(game.day, 4);
     var initialWolves = [];
@@ -14,6 +23,9 @@ function spawnWolvesForNight(game) {
         wolf.hurtT = 0;
         wolf.howled = false;
         wolf.seed = Math.random();
+        // v2 finale: on the last night half the pack goes for the beacon.
+        if (game.day >= 5 && beaconTarget(game)) wolf.target = (i % 2 === 0) ? 'beacon' : 'player';
+        else wolf.target = 'player';
 
         var placed = false;
         var attempts = 0;
@@ -64,6 +76,21 @@ function updateWolves(game, dt) {
 
         wolf.hurtT -= dt;
 
+        // v2: traps — an armed trap springs when a wolf steps on it.
+        if (wolf.state === 'stalk' || wolf.state === 'windup' || wolf.state === 'lunge') {
+            for (var ti = 0; ti < game.world.structures.length; ti++) {
+                var tr = game.world.structures[ti];
+                if (tr.type === 'trap' && tr.armed && dist(wolf.x, wolf.y, tr.x, tr.y) < TRAP_RADIUS) {
+                    tr.armed = false;
+                    wolf.state = 'flee'; wolf.t = 2.0;
+                    game.stats.wolvesDriven++;
+                    game.log.push('A wolf trap snaps — the wolf flees yelping!');
+                    Sfx.wolfDie();
+                    break;
+                }
+            }
+        }
+
         var fleeCondition = false;
         // Fire Fear Check
         for (var j = 0; j < game.world.structures.length; j++) {
@@ -87,16 +114,35 @@ function updateWolves(game, dt) {
         if (wolf.state === 'stalk') {
             wolf.t += dt;
             if (wolf.nextAttack === undefined) wolf.nextAttack = rand(3, 6);
-            // Orbit the player at ~250px: the orbit angle advances steadily.
-            wolf.orbit = (wolf.orbit === undefined ? Math.atan2(wolf.y - game.player.y, wolf.x - game.player.x) : wolf.orbit) + 0.45 * (wolf.seed > 0.5 ? 1 : -1) * dt;
-            var targetX = game.player.x + 250 * Math.cos(wolf.orbit);
-            var targetY = game.player.y + 250 * Math.sin(wolf.orbit);
+            var bcn = (wolf.target === 'beacon') ? beaconTarget(game) : null;
+            var targetX, targetY, chaseSpeed = CFG.WOLF_STALK_SPEED;
+            if (bcn) {
+                // v2 finale: this wolf runs straight for the beacon flame.
+                targetX = bcn.x; targetY = bcn.y; chaseSpeed = CFG.WOLF_STALK_SPEED * 1.25;
+                if (dist(wolf.x, wolf.y, bcn.x, bcn.y) < 46) {
+                    bcn.flame--;
+                    wolf.state = 'flee'; wolf.t = 2.0;
+                    game.log.push('A wolf mauls the beacon flame! (' + Math.max(0, bcn.flame) + ' flame' + (bcn.flame === 1 ? '' : 's') + ' left)');
+                    Sfx.hurt();
+                    if (bcn.flame <= 0) {
+                        bcn.lit = false;
+                        game.message = 'THE WOLVES PUT OUT THE BEACON — rekindle it! (8)';
+                        game.messageT = 5;
+                        game.log.push('The beacon goes dark. Rekindle it before dawn!');
+                    }
+                }
+            } else {
+                // Orbit the player at ~250px: the orbit angle advances steadily.
+                wolf.orbit = (wolf.orbit === undefined ? Math.atan2(wolf.y - game.player.y, wolf.x - game.player.x) : wolf.orbit) + 0.45 * (wolf.seed > 0.5 ? 1 : -1) * dt;
+                targetX = game.player.x + 250 * Math.cos(wolf.orbit);
+                targetY = game.player.y + 250 * Math.sin(wolf.orbit);
+            }
             var dx = targetX - wolf.x;
             var dy = targetY - wolf.y;
             var d = Math.sqrt(dx * dx + dy * dy);
             if (d > 1) {
-                wolf.x += (dx / d) * CFG.WOLF_STALK_SPEED * dt;
-                wolf.y += (dy / d) * CFG.WOLF_STALK_SPEED * dt;
+                wolf.x += (dx / d) * chaseSpeed * dt;
+                wolf.y += (dy / d) * chaseSpeed * dt;
                 wolf.angle = Math.atan2(dy, dx);
             }
             // Gentle separation from other wolves (no removal, no skipped frames).
@@ -110,7 +156,8 @@ function updateWolves(game, dt) {
                 }
             }
             // Lunge when the timer is up and the player is close enough.
-            if (wolf.t > wolf.nextAttack && dist(wolf.x, wolf.y, game.player.x, game.player.y) < 420) {
+            // (Beacon-hunters never lunge at the player — the flame is their prey.)
+            if (wolf.target !== 'beacon' && wolf.t > wolf.nextAttack && dist(wolf.x, wolf.y, game.player.x, game.player.y) < 420) {
                 wolf.state = 'windup';
                 wolf.t = 0;
                 wolf.tx = game.player.x;

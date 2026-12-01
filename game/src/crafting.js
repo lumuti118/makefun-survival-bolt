@@ -7,6 +7,9 @@ var RECIPES = [
   { id: 'shelter', name: 'Shelter', key: '3', cost: { wood: 8, stone: 0, berries: 0, fiber: 4 }, desc: 'Sleep safe: warmth returns, hunger slows', once: false },
   { id: 'torch', name: 'Torch', key: '4', cost: { wood: 2, stone: 0, berries: 0, fiber: 1 }, desc: 'Carry light — wolves keep their distance', once: true },
   { id: 'beacon', name: 'Signal Beacon', key: '5', cost: { wood: 12, stone: 6, berries: 0, fiber: 4 }, desc: 'Light it before the sixth dawn to be rescued', once: true },
+  { id: 'spear', name: 'Spear', key: '6', cost: { wood: 4, stone: 3, berries: 0, fiber: 0 }, desc: 'Long reach, one hit kills a wolf', once: true },
+  { id: 'trap', name: 'Wolf Trap', key: '7', cost: { wood: 3, stone: 0, berries: 0, fiber: 2 }, desc: 'Snare that drives a wolf off — set it near camp', once: false },
+  { id: 'rekindle', name: 'Rekindle', key: '8', cost: { wood: 4, stone: 0, berries: 0, fiber: 0 }, desc: 'Relight a beacon the wolves put out', once: false, needsBeaconOut: true },
 ];
 
 var TRADES = [
@@ -40,7 +43,16 @@ function recipeDone(game, id) {
   if (id === 'axe') return !!game.player.axe;
   if (id === 'torch') return !!game.player.torch;
   if (id === 'beacon') return !!game.flags.beacon;
+  if (id === 'spear') return !!game.player.spear;
   return false;
+}
+
+function beaconOut(game) {
+  for (var i = 0; i < game.world.structures.length; i++) {
+    var s = game.world.structures[i];
+    if (s.type === 'beacon' && !s.lit) return s;
+  }
+  return null;
 }
 
 function canCraft(game, id) {
@@ -48,6 +60,7 @@ function canCraft(game, id) {
   for (var i = 0; i < RECIPES.length; i++) if (RECIPES[i].id === id) r = RECIPES[i];
   if (!r) return false;
   if (r.once && recipeDone(game, id)) return false;
+  if (r.needsBeaconOut && !beaconOut(game)) return false;
   return hasCost(game.inv, r.cost);
 }
 
@@ -75,11 +88,27 @@ function craft(game, id) {
     p.torch = true;
     game.log.push('You light a torch. Wolves will think twice.');
   } else if (id === 'beacon') {
-    game.world.structures.push({ type: 'beacon', x: px, y: py, lit: true });
+    game.world.structures.push({ type: 'beacon', x: px, y: py, lit: true, flame: BEACON_FLAME });
     game.flags.beacon = true;
     game.message = 'THE BEACON IS LIT — survive Night 5 and the dawn ship will see you!';
     game.messageT = 6;
     game.log.push('The signal beacon burns! Hold out until the sixth dawn.');
+  } else if (id === 'spear') {
+    p.spear = 1;
+    game.flags.spear = true;
+    game.log.push('You lash a long spear. One hit kills a wolf.');
+  } else if (id === 'trap') {
+    game.world.structures.push({ type: 'trap', x: px, y: py, lit: false, armed: true });
+    game.flags.trap = true;
+    game.log.push('You set a wolf trap. Anything that steps on it flees.');
+  } else if (id === 'rekindle') {
+    var b = beaconOut(game);
+    if (b) {
+      b.lit = true; b.flame = BEACON_FLAME;
+      game.message = 'THE BEACON BURNS AGAIN — guard it!';
+      game.messageT = 4;
+      game.log.push('You rekindle the beacon. The flame roars back.');
+    }
   }
   game.stats.crafted = (game.stats.crafted || 0) + 1;
   game.floaters.push({ x: p.x, y: p.y - 30, text: r.name.toUpperCase() + ' BUILT', color: '#ffd682', t: 0 });
@@ -103,5 +132,27 @@ function trade(game, id) {
   game.stats.tradesMade++;
   game.log.push('Mara trades you: ' + t.name + '. "Fair is fair, traveller."');
   Sfx.craft();
+  return true;
+}
+
+// MARA'S ERRAND (v2 quest): bring her berries + stone, earn the Ember Charm.
+function questState(game) {
+  if (game.flags.questDone) return 'done';
+  if (!game.flags.metMara) return 'locked';
+  if (game.inv.berries >= QUEST_BERRIES && game.inv.stone >= QUEST_STONE) return 'ready';
+  return 'active';
+}
+
+function completeQuest(game) {
+  if (questState(game) !== 'ready') return false;
+  game.inv.berries -= QUEST_BERRIES;
+  game.inv.stone -= QUEST_STONE;
+  game.flags.questDone = true;
+  game.player.charm = true;
+  game.stats.tradesMade++;
+  game.log.push('Mara smiles: "Fair is fair." She presses the Ember Charm into your hand — the cold bites half as hard now.');
+  game.message = 'EMBER CHARM EARNED — night cold drains half as fast!';
+  game.messageT = 4;
+  Sfx.pickup();
   return true;
 }

@@ -21,14 +21,16 @@ function applyShot(game, name) {
     game.inv = { wood: 14, stone: 9, berries: 6, fiber: 5, bandage: 1, meal: 1, stew: 0 };
     game.stats.woodGathered = 26; game.stats.stoneGathered = 12;
     game.stats.berriesGathered = 8; game.stats.fiberGathered = 6;
-    game.flags.axe = true; p.axe = 1; game.flags.metMara = true;
+    game.flags.axe = true; p.axe = 1; game.flags.spear = true; p.spear = 1; game.flags.metMara = true;
     p.x = 1150; p.y = 840; p.dirX = 1; p.dirY = 0;
     stageCamp(game, 1090, 780);
+    game.world.structures.push({ type: 'trap', x: 1010, y: 860, lit: false, armed: true });
+    game.flags.trap = true;
     stageWolf(game, 1420, 640, 'stalk');
     game.log = [
-      'You lash a stone axe. Gathering is twice as fast.',
+      'You lash a long spear. One hit kills a wolf.',
+      'You set a wolf trap. Anything that steps on it flees.',
       'Old Mara: "Fire keeps the wolves honest, traveller."',
-      'Day 2 — gather what you can before dark.',
       'A wolf watches from the treeline…',
     ];
     game.camera.x = clamp(p.x - VIEW_W / 2, 0, WORLD_W - VIEW_W);
@@ -46,6 +48,8 @@ function applyShot(game, name) {
     p.x = 1130; p.y = 830; p.hp = 84; p.hunger = 55; p.warmth = 62; p.dirX = -1; p.dirY = 0;
     stageCamp(game, 1080, 770);
     game.world.structures.push({ type: 'shelter', x: 1240, y: 900, lit: false });
+    game.world.structures.push({ type: 'trap', x: 1000, y: 900, lit: false, armed: true });
+    game.flags.trap = true;
     stageWolf(game, 900, 700, 'windup');
     stageWolf(game, 1380, 980, 'stalk');
     stageWolf(game, 1300, 620, 'stalk');
@@ -69,7 +73,7 @@ function applyShot(game, name) {
     game.flags.axe = true; p.axe = 1; p.torch = true; game.flags.metMara = true; game.flags.shelter = true;
     p.x = 1180; p.y = 880; p.dirX = 0; p.dirY = -1;
     // Beacon clear of the hut so its tower reads on screen.
-    game.world.structures.push({ type: 'beacon', x: 1340, y: 930, lit: true });
+    game.world.structures.push({ type: 'beacon', x: 1340, y: 930, lit: true, flame: BEACON_FLAME });
     game.flags.beacon = true;
     stageCamp(game, 1090, 900);
     game.message = 'THE BEACON IS LIT — survive Night 5 and the dawn ship will see you!';
@@ -90,6 +94,8 @@ function applyShot(game, name) {
     game.day = 5; game.clock = 89; game.isNight = true;
     game.flags.beacon = true; game.flags.axe = true; game.flags.metMara = true;
     game.flags.shelter = true; game.flags.campfire = true;
+    game.flags.questDone = true; game.flags.spear = true; game.flags.trap = true;
+    p.spear = 1; p.charm = true;
     game.stats.woodGathered = 74; game.stats.stoneGathered = 34;
     game.stats.berriesGathered = 26; game.stats.fiberGathered = 17;
     game.stats.wolvesDriven = 8; game.stats.notesRead = 3; game.stats.tradesMade = 4;

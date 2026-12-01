@@ -181,6 +181,7 @@ function buildWorld() {
     notes.push({id: 'wreck', x: 380, y: 1180, title: "Wreck log — the Kestrel", text: "Day 1. The Kestrel broke on the reef at dawn. I am the only one who made the beach. The isle has wood, stone and berries enough — and wolves after dark. Old Mara's hut stands in the middle of the isle; she trades fair. If I can raise a beacon on the high ground, the dawn ship on Day 6 will see it. — Asha", read: false});
     notes.push({id: 'mara', x: 1140, y: 700, title: "Mara's pinned note", text: "Traveller — the wolves hunt at night and fear fire more than hunger. A campfire keeps them off, a torch keeps them further. Build your beacon before the sixth dawn or the ship sails past and the isle keeps you. — M.", read: false});
     notes.push({id: 'stone', x: 1980, y: 300, title: "Carved stone", text: "THREE STORMS AGO A SHIP CAME. NO FIRE ROSE. NO ONE LEFT. — carved deep, by many hands.", read: false});
+    notes.push({id: 'warning', x: 1560, y: 240, title: "Mara's warning, scratched on bark", text: "On the last night the pack will not come for you. It will come for the flame. They know the ship follows fire. Guard the beacon with spear and snare, and if the dark swallows it, feed it wood and light it again. — M.", read: false});
 
     return {resources: resources, notes: notes, trader: trader, structures: structures, wreck: wreck};
 }

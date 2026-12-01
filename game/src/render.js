@@ -187,6 +187,21 @@ function drawGame(ctx, game) {
       ctx.beginPath(); ctx.moveTo(sx, sy - 44); ctx.lineTo(sx, sy - 58); ctx.stroke();
       ctx.fillStyle = '#ffd54f';
       ctx.beginPath(); ctx.moveTo(sx, sy - 58); ctx.lineTo(sx + 14, sy - 53); ctx.lineTo(sx, sy - 48); ctx.closePath(); ctx.fill();
+    } else if (st.type === 'trap') {
+      // v2 wolf trap: rope snare ring + stakes. Sprung traps sag grey.
+      ctx.strokeStyle = st.armed ? '#c0ca33' : '#8d9b2d'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(sx, sy, 16, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(sx, sy, 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#8d6e63';
+      for (var tri = 0; tri < 4; tri++) {
+        var ta = tri * Math.PI / 2 + 0.4;
+        ctx.fillRect(sx + Math.cos(ta) * 20 - 2, sy + Math.sin(ta) * 20 - 2, 4, 4);
+      }
+      if (st.armed) {
+        ctx.fillStyle = '#ffd682'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('TRAP', sx, sy - 24);
+        ctx.textAlign = 'left';
+      }
     } else if (st.type === 'beacon') {
       ctx.fillStyle = '#8d9b9b'; ctx.fillRect(sx - 26, sy - 2, 52, 22);
       ctx.fillStyle = '#8d6e63';
@@ -206,6 +221,13 @@ function drawGame(ctx, game) {
           var ph = (game.time * 22 + pi * 34) % 110;
           ctx.fillStyle = 'rgba(200,200,200,' + (0.5 - ph / 240) + ')';
           ctx.beginPath(); ctx.arc(sx + Math.sin(ph * 0.1 + pi) * 12, sy - 130 - ph, 9 + ph * 0.08, 0, Math.PI * 2); ctx.fill();
+        }
+        // v2: flame charges — the pack mauls them off on the final night.
+        if (st.flame !== undefined) {
+          for (var fpi = 0; fpi < BEACON_FLAME; fpi++) {
+            ctx.fillStyle = fpi < st.flame ? '#ff8c1a' : 'rgba(255,255,255,0.25)';
+            ctx.beginPath(); ctx.arc(sx - 18 + fpi * 18, sy - 108, 6, 0, Math.PI * 2); ctx.fill();
+          }
         }
       }
     }
@@ -258,8 +280,15 @@ function drawGame(ctx, game) {
   // Head + hair.
   ctx.fillStyle = '#f5d2b1'; ctx.beginPath(); ctx.arc(p.x, p.y - 14 + bob, 8, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.arc(p.x, p.y - 15 + bob, 8, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
-  // Axe in hand.
-  if (p.axe) {
+  // Spear (v2) or axe in hand.
+  if (p.spear) {
+    ctx.save(); ctx.translate(p.x, p.y + bob); ctx.rotate(ang);
+    ctx.strokeStyle = '#8d6e63'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-6, 4); ctx.lineTo(38, 4); ctx.stroke();
+    ctx.fillStyle = '#b0bec5';
+    ctx.beginPath(); ctx.moveTo(38, -2); ctx.lineTo(50, 4); ctx.lineTo(38, 10); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  } else if (p.axe) {
     ctx.save(); ctx.translate(p.x, p.y + bob); ctx.rotate(ang);
     ctx.strokeStyle = '#8d6e63'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(10, 4); ctx.lineTo(24, 4); ctx.stroke();
@@ -402,6 +431,7 @@ function drawHUD(ctx, game) {
   if (game.state !== 'playing' && game.state !== 'paused' && game.state !== 'trade' && game.state !== 'note') return;
   game.ui.craftRects = [];
   game.ui.tradeRects = [];
+  game.ui.questRect = null;
   var panel = 'rgba(12,18,26,0.78)';
   var border = 'rgba(255,214,130,0.5)';
 
@@ -459,7 +489,8 @@ function drawHUD(ctx, game) {
     }
   }
 
-  // Bottom-left: inventory (two lines so nothing is ever cut off).
+  // Top-left, under the vitals: inventory (two lines so nothing is ever cut off).
+  // (v2: the 7-item craft bar now fills the bottom centre, so the pack moved up.)
   var inv = game.inv;
   var line1 = 'WOOD ' + inv.wood + '   STONE ' + inv.stone + '   BERRIES ' + inv.berries + '   FIBRE ' + inv.fiber;
   var line2 = '';
@@ -467,23 +498,29 @@ function drawHUD(ctx, game) {
   if (inv.meal > 0) line2 += 'MEAL ' + inv.meal + '   ';
   if (inv.stew > 0) line2 += 'STEW ' + inv.stew;
   if (!line2) line2 = 'Q eat · R bandage';
-  ctx.fillStyle = panel; rr(ctx, 14, VIEW_H - 62, 372, 48, 8); ctx.fill();
-  ctx.strokeStyle = border; rr(ctx, 14, VIEW_H - 62, 372, 48, 8); ctx.stroke();
+  if (game.player.charm) line2 = 'EMBER CHARM ✓   ' + line2;
+  ctx.fillStyle = panel; rr(ctx, 14, 140, 372, 48, 8); ctx.fill();
+  ctx.strokeStyle = border; rr(ctx, 14, 140, 372, 48, 8); ctx.stroke();
   ctx.fillStyle = '#ffd682'; ctx.font = 'bold 11px sans-serif';
-  ctx.fillText('PACK', 26, VIEW_H - 46);
+  ctx.fillText('PACK', 26, 156);
   ctx.fillStyle = '#ffe9b8'; ctx.font = '13px sans-serif';
-  ctx.fillText(line1, 74, VIEW_H - 46);
-  ctx.fillStyle = inv.bandage + inv.meal + inv.stew > 0 ? '#ffd682' : 'rgba(255,233,184,0.6)';
+  ctx.fillText(line1, 74, 156);
+  ctx.fillStyle = inv.bandage + inv.meal + inv.stew > 0 || game.player.charm ? '#ffd682' : 'rgba(255,233,184,0.6)';
   ctx.font = '12px sans-serif';
-  ctx.fillText(line2, 26, VIEW_H - 27);
+  ctx.fillText(line2, 26, 175);
 
-  // Bottom-centre: craft bar.
-  var bw = 104, gap = 6, total = RECIPES.length * bw + (RECIPES.length - 1) * gap;
+  // Bottom-centre: craft bar. (Rekindle only shows while the beacon is out.)
+  var visibleRecipes = [];
+  for (var vi = 0; vi < RECIPES.length; vi++) {
+    if (RECIPES[vi].needsBeaconOut && !beaconOut(game)) continue;
+    visibleRecipes.push(RECIPES[vi]);
+  }
+  var bw = 104, gap = 6, total = visibleRecipes.length * bw + (visibleRecipes.length - 1) * gap;
   var bx = (VIEW_W - total) / 2, by = VIEW_H - 62;
   ctx.fillStyle = panel; rr(ctx, bx - 10, by - 6, total + 20, 60, 8); ctx.fill();
   ctx.strokeStyle = border; rr(ctx, bx - 10, by - 6, total + 20, 60, 8); ctx.stroke();
-  for (var ci = 0; ci < RECIPES.length; ci++) {
-    var r = RECIPES[ci];
+  for (var ci = 0; ci < visibleRecipes.length; ci++) {
+    var r = visibleRecipes[ci];
     var rx = bx + ci * (bw + gap);
     var ok = canCraft(game, r.id), done = recipeDone(game, r.id);
     ctx.fillStyle = done ? 'rgba(90,140,90,0.55)' : ok ? 'rgba(46,110,46,0.85)' : 'rgba(70,70,70,0.85)';
@@ -530,7 +567,7 @@ function drawHUD(ctx, game) {
 
   // Controls hint.
   ctx.fillStyle = 'rgba(255,233,184,0.65)'; ctx.font = '11px sans-serif';
-  ctx.fillText('WASD move · E gather / talk · SPACE swing axe · Q eat · R bandage · 1–5 craft · ESC pause', 16, VIEW_H - 70);
+  ctx.fillText('WASD move · E gather / talk · SPACE swing axe · Q eat · R bandage · 1–8 craft · ESC pause', 16, VIEW_H - 70);
 }
 
 function drawTitle(ctx, game) {
@@ -551,11 +588,11 @@ function drawTitle(ctx, game) {
   rr(ctx, VIEW_W / 2 - 330, 268, 660, 132, 10); ctx.fill();
   ctx.strokeStyle = 'rgba(255,214,130,0.5)'; rr(ctx, VIEW_W / 2 - 330, 268, 660, 132, 10); ctx.stroke();
   ctx.fillStyle = '#ffe9b8'; ctx.font = '15px sans-serif';
-  var story = 'You are Asha, cartographer of the wrecked Kestrel. Gather wood, stone, berries and fibre. Raise a campfire, craft an axe, build a shelter — and before the sixth dawn, raise the signal beacon so the rescue ship sees you. The wolves hunt at night, and they fear fire.';
+  var story = 'You are Asha, cartographer of the wrecked Kestrel. Gather wood, stone, berries and fibre. Raise a campfire, craft an axe and a spear, set wolf traps — and before the sixth dawn, raise the signal beacon so the rescue ship sees you. The wolves hunt at night, and on the last night they come for the flame itself. Old Mara has an errand for you.';
   var lines = wrapText(ctx, story, 620);
   for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], VIEW_W / 2, 296 + i * 21);
   ctx.fillStyle = '#cfd8dc'; ctx.font = '14px sans-serif';
-  ctx.fillText('WASD / arrows — move  ·  E — gather & talk  ·  SPACE — swing axe  ·  Q — eat  ·  R — bandage  ·  1–5 — craft  ·  Mouse — craft & trade', VIEW_W / 2, 452);
+  ctx.fillText('WASD / arrows — move  ·  E — gather & talk  ·  SPACE — swing axe / spear  ·  Q — eat  ·  R — bandage  ·  1–8 — craft  ·  Mouse — craft & trade', VIEW_W / 2, 452);
   ctx.globalAlpha = 0.65 + 0.35 * Math.sin(game.time * 4);
   ctx.fillStyle = '#ffd682'; ctx.font = 'bold 22px sans-serif';
   ctx.fillText('CLICK OR PRESS ENTER TO BEGIN', VIEW_W / 2, 540);
@@ -589,8 +626,9 @@ function drawEndScreen(ctx, game, won) {
   var rows = [
     'Nights survived:  ' + es.daysSurvived + ' / 5',
     'Wood gathered:  ' + es.woodGathered + '      Stone gathered:  ' + es.stoneGathered,
-    'Wolves driven off:  ' + es.wolvesDriven + '      Notes found:  ' + es.notesRead + ' / 3',
+    'Wolves driven off:  ' + es.wolvesDriven + '      Notes found:  ' + es.notesRead + ' / 4',
     'Trades with Mara:  ' + es.tradesMade,
+    'Mara’s errand:  ' + (es.questDone ? 'done — Ember Charm' : 'not done') + '      Spear:  ' + (es.spear ? 'crafted' : 'never made'),
   ];
   for (var ri = 0; ri < rows.length; ri++) ctx.fillText(rows[ri], VIEW_W / 2, 300 + ri * 28);
   ctx.globalAlpha = 0.65 + 0.35 * Math.sin(game.time * 4);
@@ -616,6 +654,19 @@ function drawTradePanel(ctx, game) {
   ctx.fillStyle = '#ffe9b8'; ctx.font = 'italic 14px Georgia, serif';
   var mq = wrapText(ctx, '"Fire keeps the wolves honest, traveller. Trade fair, and mind the sixth dawn."', 380);
   for (var i = 0; i < mq.length; i++) ctx.fillText(mq[i], 486, 210 + i * 20);
+  // v2: Mara's errand — one row under her quote.
+  var qs = questState(game);
+  var qy = 272;
+  ctx.fillStyle = qs === 'done' ? 'rgba(90,140,90,0.55)' : qs === 'ready' ? 'rgba(46,110,46,0.9)' : 'rgba(70,70,70,0.9)';
+  rr(ctx, 356, qy, 568, 36, 6); ctx.fill();
+  ctx.strokeStyle = qs === 'ready' ? '#ffd682' : 'rgba(255,255,255,0.25)';
+  rr(ctx, 356, qy, 568, 36, 6); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif';
+  var qtext = qs === 'done' ? '[4] ✓ Errand done — Ember Charm earned (night cold bites half as hard)' :
+    qs === 'ready' ? '[4] Errand ready! Give 5 berries + 2 stone → Ember Charm' :
+    'Errand: bring Mara 5 berries + 2 stone (you have ' + game.inv.berries + 'B · ' + game.inv.stone + 'S)';
+  ctx.fillText(qtext, 370, qy + 22);
+  game.ui.questRect = { x: 356, y: qy, w: 568, h: 36 };
   game.ui.tradeRects = [];
   for (var ti = 0; ti < TRADES.length; ti++) {
     var t = TRADES[ti];

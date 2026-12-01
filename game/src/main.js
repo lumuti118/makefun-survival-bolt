@@ -15,6 +15,9 @@ function buildObjectives() {
     { id: 'night1', text: 'Survive Night 1', done: false },
     { id: 'axe', text: 'Craft a stone axe', done: false },
     { id: 'mara', text: 'Meet Old Mara, the trader', done: false },
+    { id: 'quest', text: 'Mara’s errand: 5 berries · 2 stone', done: false },
+    { id: 'spear', text: 'Craft a spear', done: false },
+    { id: 'trap', text: 'Set a wolf trap', done: false },
     { id: 'shelter', text: 'Build a shelter', done: false },
     { id: 'stock', text: 'Stockpile beacon parts (12 wood · 6 stone · 4 fibre)', done: false },
     { id: 'beacon', text: 'Build the signal beacon', done: false },
@@ -29,10 +32,13 @@ function updateObjectives(game) {
   o[2].done = game.day >= 2;
   o[3].done = game.flags.axe;
   o[4].done = game.flags.metMara;
-  o[5].done = game.flags.shelter;
-  o[6].done = game.flags.beacon || (game.inv.wood >= 12 && game.inv.stone >= 6 && game.inv.fiber >= 4);
-  o[7].done = game.flags.beacon;
-  // o[8] ('night5') is set only by winGame().
+  o[5].done = game.flags.questDone;
+  o[6].done = game.flags.spear;
+  o[7].done = game.flags.trap;
+  o[8].done = game.flags.shelter;
+  o[9].done = game.flags.beacon || (game.inv.wood >= 12 && game.inv.stone >= 6 && game.inv.fiber >= 4);
+  o[10].done = game.flags.beacon;
+  // o[11] ('night5') is set only by winGame().
 }
 
 function loadImage(src) {
@@ -44,14 +50,14 @@ function loadImage(src) {
 function newGame() {
   game = {
     state: 'title', day: 1, clock: 0, isNight: false, prevIsNight: false, time: 0,
-    player: { x: 420, y: 1150, dirX: 0, dirY: 1, moving: false, walkT: 0, hp: 100, hunger: 100, warmth: 100, axe: 0, torch: false, swing: 0, swingT: 0, swingCd: 0, hurtT: 0, gatherT: 0, gatherTarget: null },
+    player: { x: 420, y: 1150, dirX: 0, dirY: 1, moving: false, walkT: 0, hp: 100, hunger: 100, warmth: 100, axe: 0, spear: 0, charm: false, torch: false, swing: 0, swingT: 0, swingCd: 0, hurtT: 0, gatherT: 0, gatherTarget: null },
     inv: { wood: 0, stone: 0, berries: 0, fiber: 0, bandage: 0, meal: 0, stew: 0 },
     world: buildWorld(), wolves: [], weather: 'clear', weatherT: 0,
     log: ['You wash up on Emberfall Isle. Find wood, stone and berries.'],
     floaters: [],
     objectives: buildObjectives(),
     stats: { woodGathered: 0, stoneGathered: 0, berriesGathered: 0, fiberGathered: 0, wolvesDriven: 0, notesRead: 0, tradesMade: 0, crafted: 0 },
-    flags: { campfire: false, axe: false, shelter: false, beacon: false, metMara: false },
+    flags: { campfire: false, axe: false, spear: false, trap: false, shelter: false, beacon: false, metMara: false, questDone: false },
     camera: { x: 0, y: 0 }, prompt: null, message: null, messageT: 0, noteOpen: null, endStats: null, muted: false,
     images: { ground: loadImage('assets/isle-day.jpg'), title: loadImage('assets/title.jpg'), mara: loadImage('assets/mara.jpg') },
     ui: { craftRects: [], tradeRects: [] },
@@ -163,6 +169,7 @@ function update(game, dt) {
   if (game.isNight) {
     warmthDrain = (game.weather === 'rain' ? WARMTH_RAIN_DRAIN : WARMTH_NIGHT_DRAIN) * dt;
     if (p.torch) warmthDrain *= 0.6;
+    if (p.charm) warmthDrain *= 0.5; // v2: Ember Charm from Mara's errand
   } else if (game.weather === 'rain') {
     warmthDrain = 0.6 * dt;
   }
@@ -247,15 +254,19 @@ function swing() {
   p.swingT = SWING_TIME;
   p.swingCd = 0.45;
   p.swing = 1;
-  var dmg = p.axe > 0 ? 2 : 1;
+  // v2: a spear outranges the axe and kills a wolf in one hit.
+  var hasSpear = p.spear > 0;
+  var range = hasSpear ? SPEAR_RANGE : SWING_RANGE;
+  var arc = hasSpear ? SPEAR_ARC : SWING_ARC;
+  var dmg = hasSpear ? SPEAR_DMG : (p.axe > 0 ? 2 : 1);
   var pa = Math.atan2(p.dirY, p.dirX);
   for (var i = game.wolves.length - 1; i >= 0; i--) {
     var w = game.wolves[i];
-    if (dist(p.x, p.y, w.x, w.y) > SWING_RANGE) continue;
+    if (dist(p.x, p.y, w.x, w.y) > range) continue;
     var wa = Math.atan2(w.y - p.y, w.x - p.x);
     var diff = Math.abs(wa - pa);
     diff = Math.min(diff, Math.PI * 2 - diff);
-    if (diff <= SWING_ARC / 2 + 0.35) hurtWolf(game, w, dmg, p.x, p.y);
+    if (diff <= arc / 2 + 0.35) hurtWolf(game, w, dmg, p.x, p.y);
   }
 }
 
@@ -310,12 +321,13 @@ function tryTrade(id) {
 
 function winGame() {
   game.state = 'won';
-  game.objectives[8].done = true;
+  game.objectives[11].done = true;
   game.endStats = {
     daysSurvived: 5,
     woodGathered: game.stats.woodGathered, stoneGathered: game.stats.stoneGathered,
     wolvesDriven: game.stats.wolvesDriven, notesRead: game.stats.notesRead,
-    tradesMade: game.stats.tradesMade, cause: null,
+    tradesMade: game.stats.tradesMade, questDone: game.flags.questDone,
+    spear: !!game.player.spear, cause: null,
   };
   game.log.push('The dawn ship answers your beacon!');
   Sfx.win();
@@ -327,7 +339,8 @@ function loseGame(cause) {
     daysSurvived: clamp(game.day - 1, 0, 5),
     woodGathered: game.stats.woodGathered, stoneGathered: game.stats.stoneGathered,
     wolvesDriven: game.stats.wolvesDriven, notesRead: game.stats.notesRead,
-    tradesMade: game.stats.tradesMade, cause: cause,
+    tradesMade: game.stats.tradesMade, questDone: game.flags.questDone,
+    spear: !!game.player.spear, cause: cause,
   };
   Sfx.lose();
 }
@@ -373,6 +386,8 @@ function onClick(e) {
   if (game.state === 'won' || game.state === 'lost') { newGame(); game.state = 'playing'; return; }
   if (game.state === 'note') { game.state = 'playing'; return; }
   if (game.state === 'trade') {
+    var qr = game.ui.questRect;
+    if (qr && pos.x >= qr.x && pos.x <= qr.x + qr.w && pos.y >= qr.y && pos.y <= qr.y + qr.h) { completeQuest(game); return; }
     for (var i = 0; i < game.ui.tradeRects.length; i++) {
       var r = game.ui.tradeRects[i];
       if (pos.x >= r.x && pos.x <= r.x + r.w && pos.y >= r.y && pos.y <= r.y + r.h) { tryTrade(r.id); return; }
@@ -414,6 +429,7 @@ function onKeyDown(e) {
   if (game.state === 'trade') {
     if (k === 'escape' || k === 'e') game.state = 'playing';
     else if (k >= '1' && k <= '3') tryTrade(TRADES[parseInt(k, 10) - 1].id);
+    else if (k === '4') completeQuest(game);
     return;
   }
   if (game.state === 'note') {
@@ -426,7 +442,7 @@ function onKeyDown(e) {
   else if (k === 'q') eatFood();
   else if (k === 'r') useBandage();
   else if (k === 'escape' || k === 'p') game.state = 'paused';
-  else if (k >= '1' && k <= '5') tryCraft(RECIPES[parseInt(k, 10) - 1].id);
+  else if (k >= '1' && k <= '8') tryCraft(RECIPES[parseInt(k, 10) - 1].id);
 }
 
 function onKeyUp(e) {
